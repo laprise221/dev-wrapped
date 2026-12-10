@@ -43,7 +43,13 @@ async function main() {
   // Folders where Claude Code worked are scanned too, even outside the scan dirs.
   const extra = (claude?.projects || []).map((p) => p.cwd && repoRootOf(p.cwd)).filter(Boolean);
   const git = cfg.skip.has('git') ? null : await attempt('Git', (log) => collectGit(cfg, extra, log));
-  const gh = cfg.skip.has('github') ? null : await attempt('GitHub', (log) => collectGitHub(cfg, log));
+  const gh = cfg.skip.has('github') ? null : await attempt('GitHub', (log) => {
+    if (!cfg.githubUser && git?.githubOwner) {
+      cfg.githubUser = git.githubOwner;
+      log(`@${cfg.githubUser} detected from your git remotes`);
+    }
+    return collectGitHub(cfg, log);
+  });
 
   if (!git?.commits.length && !gh && !claude) {
     console.log(`\n  ${yellow('Nothing to wrap yet.')} Try --dirs <your projects folder> or set GITHUB_USERNAME.\n`);

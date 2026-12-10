@@ -25,11 +25,9 @@ Prérequis : [Node.js](https://nodejs.org) 18 ou plus récent et [Git](https://g
 
    Ou télécharge le ZIP depuis GitHub (bouton *Code → Download ZIP*), décompresse-le et ouvre un terminal dans le dossier.
 
-2. **(Optionnel) Configure-le** : copie `.env.example` en `.env` et remplis ce que tu veux, par exemple ton pseudo GitHub :
-
-   ```ini
-   GITHUB_USERNAME=ton-pseudo
-   ```
+2. **(Optionnel) Configure-le** : rien n'est obligatoire. Ton pseudo GitHub est trouvé tout seul dans l'adresse de tes
+   dépôts (`github.com/ton-pseudo/...`). Pour aller plus loin, copie `.env.example` en `.env`, par exemple pour
+   ajouter un `GITHUB_TOKEN` (contributions privées, PR, reviews) ou choisir les dossiers à analyser.
 
 3. **Lance-le**
 
@@ -76,13 +74,14 @@ the command, or to `~/.dev-wrapped.env`:
 ```ini
 GIT_SCAN_DIRS=~/code,~/school      # where your projects live (default: home folder)
 GIT_EMAILS=me@example.com,me@uni.edu  # every email you commit with
-GITHUB_USERNAME=octocat            # public GitHub stats
+GITHUB_USERNAME=octocat            # only if auto-detection picks the wrong account
 GITHUB_TOKEN=ghp_...               # private contributions, PRs, reviews
 WRAPPED_LANG=fr                    # fr or en
 ```
 
-If the [GitHub CLI](https://cli.github.com) is installed and logged in (`gh auth login`), its token is picked up
-automatically.
+Your GitHub username is detected from the remotes of your local repos (`github.com/<you>/...`), so public GitHub
+stats work with no setup. If the [GitHub CLI](https://cli.github.com) is installed and logged in (`gh auth login`),
+its token is picked up automatically too, which adds private contributions, PRs and reviews.
 
 Every setting also exists as a flag: `npx github:laprise221/dev-wrapped --help`.
 

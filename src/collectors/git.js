@@ -156,6 +156,20 @@ async function scanRepo(dir, { year, authors, seen }) {
   return { repo, commits };
 }
 
+/**
+ * The GitHub login is already in the remotes (github.com/<login>/<repo>): pick the owner of the
+ * repos you commit to the most. Organisation repos weigh less than personal ones in practice
+ * because you usually own more of your own.
+ */
+function guessGitHubOwner(repos) {
+  const score = {};
+  for (const r of repos) {
+    const m = r.remote && r.remote.match(/github\.com[/:]([^/]+)\/[^/]+?(?:\.git)?\/?$/i);
+    if (m) score[m[1]] = (score[m[1]] || 0) + 1 + r.commits;
+  }
+  return Object.entries(score).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+}
+
 export async function collectGit(cfg, extraRepos = [], log = () => {}) {
   const roots = cfg.scanDirs.length ? cfg.scanDirs : [os.homedir()];
   log(`scanning ${roots.join(', ')} (depth ${cfg.scanDepth})`);
@@ -179,5 +193,5 @@ export async function collectGit(cfg, extraRepos = [], log = () => {}) {
       commits.push(...r.commits);
     }
   }));
-  return { reposScanned: dirs.length, repos: repos.filter((r) => r.commits > 0), commits };
+  return { reposScanned: dirs.length, repos: repos.filter((r) => r.commits > 0), commits, githubOwner: guessGitHubOwner(repos) };
 }
