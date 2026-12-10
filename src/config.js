@@ -74,6 +74,7 @@ export function loadConfig(argv) {
     out: path.resolve(expandHome(args.out || E.WRAPPED_OUT || `dev-wrapped-${year}.html`)),
     json: Boolean(args.json),
     open: !(args['no-open'] || E.WRAPPED_NO_OPEN === '1'),
+    yes: Boolean(args.yes || args.y || E.WRAPPED_YES === '1'),
   };
 }
 
@@ -95,6 +96,7 @@ export const HELP = `
     --out <file>         Output HTML file
     --json               Also write the raw stats as JSON
     --no-open            Do not open the browser at the end
+    --yes                Don't ask before continuing without a GitHub token
 
   Every option can also be set in a .env file (see .env.example).
 `;

@@ -74,9 +74,17 @@ Si l'une marche, tu n'as rien à faire : le terminal affiche `signed in with ...
 **lire** tes statistiques. Il n'est jamais affiché ni écrit dans le Wrapped. Pour désactiver l'option 3, mets
 `WRAPPED_NO_GIT_CREDENTIAL=1` dans ton `.env`.
 
+### Si aucun token n'est trouvé
+
+Le script te prévient **dès le lancement, avant de générer ton Wrapped** : il affiche ce qui manquera (dépôts privés,
+contributions privées, pull requests) et comment ajouter un token, puis demande
+`Continuer sans tes dépôts privés ? [O/n]`. Réponds `n` pour t'arrêter et ajouter ton token, ou appuie sur Entrée
+pour continuer en mode public. Dans ce cas, le Wrapped l'indique aussi sur la slide GitHub.
+Pour ne pas avoir la question (scripts, CI) : `npm start -- --yes`.
+
 ### Créer un token à la main
 
-Seulement si le terminal affiche `no token: public data` et que tu veux tes stats privées.
+Seulement si le script t'a prévenu qu'aucun token n'a été trouvé et que tu veux tes stats privées.
 
 1. Sur [github.com](https://github.com), clique sur ta **photo de profil** en haut à droite, puis **Settings**.
 2. Tout en bas du menu de gauche : **Developer settings**.

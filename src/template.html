@@ -159,6 +159,7 @@
     ghCommits: (n) => `GitHub en compte <b>${n}</b> en tout, privés compris.`,
     topK: 'Ton top projets', topT: 'Les projets qui ont tourné en boucle', commits: 'commits', hClaude: 'h avec Claude', prompts: 'prompts',
     langK: 'Tes genres', langT: 'Ta bande-son, langage par langage', langNote: 'Part des lignes ajoutées',
+    publicOnly: '🔒 Dépôts publics uniquement : ajoute un token GitHub pour voir aussi tes dépôts privés (voir le README).',
     ghK: 'GitHub', ghT: 'contributions sur GitHub', prs: 'pull requests', issues: 'issues', reviews: 'reviews', newRepos: 'nouveaux dépôts',
     stars: 'étoiles au total', followers: 'followers', privateC: (n) => `dont ${n} privées`,
     newK: 'Nouveautés', newT: (n) => `${n} nouveau${n > 1 ? 'x' : ''} projet${n > 1 ? 's' : ''} lancé${n > 1 ? 's' : ''} cette année`,
@@ -193,6 +194,7 @@
     ghCommits: (n) => `GitHub counts <b>${n}</b> in total, private ones included.`,
     topK: 'Your top projects', topT: 'The projects you had on repeat', commits: 'commits', hClaude: 'h with Claude', prompts: 'prompts',
     langK: 'Your genres', langT: 'Your soundtrack, language by language', langNote: 'Share of lines added',
+    publicOnly: '🔒 Public repos only: add a GitHub token to include your private repos too (see the README).',
     ghK: 'GitHub', ghT: 'contributions on GitHub', prs: 'pull requests', issues: 'issues', reviews: 'reviews', newRepos: 'new repos',
     stars: 'stars overall', followers: 'followers', privateC: (n) => `${n} of them private`,
     newK: 'New releases', newT: (n) => `${n} new project${n > 1 ? 's' : ''} started this year`,
@@ -314,7 +316,8 @@
       <div class="big pop" style="--i:1">${counter(t.contributions)}</div>
       <h2 class="a" style="--i:2">${T.ghT}</h2>
       ${t.private ? `<p class="note a" style="--i:3">${T.privateC(n(t.private))}</p>` : ''}
-      <div class="grid">${tiles.map(([v, l], i) => `<div class="tile a" style="--i:${i + 3}"><div class="v">${counter(v)}</div><div class="l">${l}</div></div>`).join('')}</div>`);
+      <div class="grid">${tiles.map(([v, l], i) => `<div class="tile a" style="--i:${i + 3}"><div class="v">${counter(v)}</div><div class="l">${l}</div></div>`).join('')}</div>
+      ${GH.mode === 'public' ? `<p class="note a" style="--i:8">${T.publicOnly}</p>` : ''}`);
   }
 
   const newOnes = GH && GH.newRepos && GH.newRepos.length ? GH.newRepos.map((r) => ({ name: r.name, sub: [r.lang, r.stars ? `★ ${r.stars}` : ''].filter(Boolean).join(' · ') }))
@@ -324,7 +327,8 @@
       <div class="kicker a" style="--i:0">${T.newK}</div>
       <div class="big pop" style="--i:1">${counter(newOnes.length)}</div>
       <h2 class="a" style="--i:2">${T.newT(newOnes.length)}</h2>
-      <div class="chips">${newOnes.slice(0, 8).map((r, i) => `<span class="chip a" style="--i:${i + 3}">${esc(short(r.name))}${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</span>`).join('')}</div>`);
+      <div class="chips">${newOnes.slice(0, 8).map((r, i) => `<span class="chip a" style="--i:${i + 3}">${esc(short(r.name))}${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</span>`).join('')}</div>
+      ${GH && GH.mode === 'public' ? `<p class="note a" style="--i:11">${T.publicOnly}</p>` : ''}`);
   }
 
   if (R.activeDays) {

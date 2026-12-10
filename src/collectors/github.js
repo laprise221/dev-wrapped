@@ -146,25 +146,37 @@ async function publicOnly(login, year) {
   };
 }
 
-export async function collectGitHub(cfg, log = () => {}) {
+/**
+ * Look for a working token before anything is collected, so the user can be warned up front.
+ * Returns { token, label, login } when one works, or { token: null, invalid } when none does.
+ */
+export async function findGitHubToken(cfg) {
   const sources = [
-    ['your GITHUB_TOKEN', () => cfg.githubToken],
-    ['your GitHub CLI login', ghCliToken],
-    ['the GitHub login saved by git', gitCredentialToken],
+    ['your GITHUB_TOKEN', () => cfg.githubToken, true],
+    ['your GitHub CLI login', ghCliToken, false],
+    ['the GitHub login saved by git', gitCredentialToken, false],
   ];
-  for (const [label, get] of sources) {
+  let invalid = null;
+  for (const [label, get, explicit] of sources) {
     const token = get();
     if (!token) continue;
     try {
-      const res = await withToken(token, cfg.githubUser, cfg.year);
-      log(`signed in with ${label}: private contributions included`);
-      return res;
+      const { viewer } = await graphql(token, 'query { viewer { login } }');
+      return { token, label, login: viewer.login };
     } catch (e) {
-      log(`${label} did not work (${e.message}), trying the next option`);
+      if (explicit) invalid = e.message; // a token the user set on purpose but that GitHub refuses
     }
   }
+  return { token: null, invalid };
+}
+
+export async function collectGitHub(cfg, auth, log = () => {}) {
+  if (auth?.token) {
+    log(`signed in with ${auth.label} (@${auth.login}): private repos included`);
+    return withToken(auth.token, cfg.githubUser || auth.login, cfg.year);
+  }
   if (cfg.githubUser) {
-    log(`no token: public data for @${cfg.githubUser}`);
+    log(`no token: public data only for @${cfg.githubUser}`);
     return publicOnly(cfg.githubUser, cfg.year);
   }
   return null;
