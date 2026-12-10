@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+  :root { --ink: #fff; --muted: rgba(255,255,255,.62); --base: #0b0b10; --accent: #1ed760; --a2: #7b2ff7; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #050507; color: var(--ink); overflow: hidden;
+    font-family: Inter, "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+  body { display: grid; place-items: center; }
+  #backdrop { position: fixed; inset: -10%; filter: blur(80px) saturate(1.4); opacity: .35; transition: background 1s; }
+  #story { position: relative; width: min(100vw, calc(100vh * 9 / 16)); height: min(100vh, calc(100vw * 16 / 9));
+    max-height: 100vh; background: var(--base); overflow: hidden; border-radius: 22px;
+    box-shadow: 0 30px 120px rgba(0,0,0,.6); user-select: none; cursor: pointer; container-type: inline-size; }
+
+  /* progress */
+  #bars { position: absolute; z-index: 5; top: 12px; left: 12px; right: 12px; display: flex; gap: 4px; }
+  #bars i { flex: 1; height: 3px; border-radius: 3px; background: rgba(255,255,255,.25); overflow: hidden; }
+  #bars i b { display: block; height: 100%; width: 0; background: #fff; }
+  #bars i.done b { width: 100%; }
+  #bars i.now b { animation: fill var(--dur, 9s) linear forwards; }
+  #story.paused #bars i.now b { animation-play-state: paused; }
+  @keyframes fill { to { width: 100%; } }
+  #brand { position: absolute; z-index: 5; top: 24px; left: 16px; font-size: calc(3.2 * var(--u)); font-weight: 700; letter-spacing: .02em; opacity: .75; }
+
+  /* slides */
+  .slide { position: absolute; inset: 0; padding: calc(18 * var(--u)) calc(8 * var(--u)) calc(12 * var(--u)); display: flex; flex-direction: column; justify-content: center;
+    opacity: 0; visibility: hidden; transition: opacity .5s, visibility .5s; }
+  .slide.active { opacity: 1; visibility: visible; }
+  .blob { position: absolute; border-radius: 50%; filter: blur(calc(9 * var(--u))); opacity: .85; pointer-events: none; }
+  .blob.b1 { width: calc(90 * var(--u)); height: calc(90 * var(--u)); background: var(--accent); top: -calc(30 * var(--u)); right: -calc(35 * var(--u)); animation: float1 14s ease-in-out infinite alternate; }
+  .blob.b2 { width: calc(80 * var(--u)); height: calc(80 * var(--u)); background: var(--a2); bottom: -calc(35 * var(--u)); left: -calc(30 * var(--u)); animation: float2 17s ease-in-out infinite alternate; }
+  @keyframes float1 { to { transform: translate(-calc(18 * var(--u)), calc(22 * var(--u))) scale(1.15); } }
+  @keyframes float2 { to { transform: translate(calc(20 * var(--u)), -calc(14 * var(--u))) scale(.9); } }
+  .content { position: relative; z-index: 2; display: flex; flex-direction: column; gap: calc(3.2 * var(--u)); }
+
+  .a { opacity: 0; }
+  .slide.active .a { animation: up .8s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i, 0) * 140ms + 150ms); }
+  @keyframes up { from { opacity: 0; transform: translateY(calc(6 * var(--u))) scale(.98); } to { opacity: 1; transform: none; } }
+  .slide.active .pop { animation: pop .9s cubic-bezier(.2,1.4,.3,1) both; animation-delay: calc(var(--i, 0) * 140ms + 150ms); }
+  @keyframes pop { from { opacity: 0; transform: scale(.6) rotate(-4deg); } to { opacity: 1; transform: none; } }
+
+  .kicker { font-size: calc(3.6 * var(--u)); font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
+  h1 { font-size: calc(10.5 * var(--u)); line-height: .98; font-weight: 900; letter-spacing: -.03em; }
+  h2 { font-size: calc(7.6 * var(--u)); line-height: 1.05; font-weight: 850; letter-spacing: -.02em; }
+  .big { font-size: calc(22 * var(--u)); line-height: .9; font-weight: 900; letter-spacing: -.05em; font-variant-numeric: tabular-nums;
+    background: linear-gradient(120deg, #fff 30%, var(--accent)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .big.mid { font-size: calc(15 * var(--u)); }
+  .lead { font-size: calc(4.6 * var(--u)); line-height: 1.35; color: var(--muted); font-weight: 500; }
+  .lead b, .lead strong { color: var(--ink); }
+  .note { font-size: calc(3 * var(--u)); color: rgba(255,255,255,.45); line-height: 1.4; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: calc(3 * var(--u)); }
+  .tile { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.1); border-radius: calc(4 * var(--u)); padding: calc(4 * var(--u));
+    backdrop-filter: blur(10px); }
+  .tile .v { font-size: calc(8 * var(--u)); font-weight: 850; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+  .tile .l { font-size: calc(3.2 * var(--u)); color: var(--muted); margin-top: calc(.6 * var(--u)); }
+
+  /* ranked list */
+  .rank { display: flex; flex-direction: column; gap: calc(2.6 * var(--u)); }
+  .row { display: grid; grid-template-columns: calc(9 * var(--u)) 1fr auto; align-items: center; gap: calc(3 * var(--u)); }
+  .row .n { font-size: calc(8 * var(--u)); font-weight: 900; color: var(--accent); text-align: center; }
+  .row:first-child .n { font-size: calc(11 * var(--u)); }
+  .row .t { font-size: calc(4.8 * var(--u)); font-weight: 750; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .s { font-size: calc(3.2 * var(--u)); color: var(--muted); margin-top: calc(.4 * var(--u)); }
+  .row .r { font-size: calc(3.6 * var(--u)); color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+
+  .bar { height: calc(2.4 * var(--u)); border-radius: calc(2 * var(--u)); background: rgba(255,255,255,.1); overflow: hidden; margin-top: calc(1.2 * var(--u)); }
+  .bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--c, var(--accent));
+    transition: width 1.4s cubic-bezier(.2,.8,.2,1); transition-delay: calc(var(--i, 0) * 140ms + 300ms); }
+  .slide.active .bar i { width: var(--w); }
+
+  /* heatmap */
+  .heat { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 1fr); gap: calc(.45 * var(--u)); width: 100%; aspect-ratio: 53 / 7.6; }
+  .heat i { border-radius: calc(.5 * var(--u)); background: rgba(255,255,255,.07); }
+  .heat i.l1 { background: color-mix(in srgb, var(--accent) 35%, transparent); }
+  .heat i.l2 { background: color-mix(in srgb, var(--accent) 60%, transparent); }
+  .heat i.l3 { background: color-mix(in srgb, var(--accent) 85%, transparent); }
+  .heat i.l4 { background: #fff; box-shadow: 0 0 calc(1.4 * var(--u)) var(--accent); }
+  .heat i.x { background: transparent; }
+  .slide.active .heat i { animation: fadein .4s both; animation-delay: calc(var(--d) * 6ms + 300ms); }
+  @keyframes fadein { from { opacity: 0; transform: scale(.3); } }
+
+  /* hours */
+  .hours { display: flex; align-items: flex-end; gap: calc(.7 * var(--u)); height: calc(34 * var(--u)); }
+  .hours i { flex: 1; height: var(--h); min-height: calc(.6 * var(--u)); border-radius: calc(1 * var(--u)) calc(1 * var(--u)) calc(.3 * var(--u)) calc(.3 * var(--u)); background: rgba(255,255,255,.22);
+    transform-origin: bottom; transform: scaleY(0); transition: transform 1s cubic-bezier(.2,.8,.2,1); transition-delay: calc(var(--k) * 30ms + 300ms); }
+  .hours i.peak { background: var(--accent); box-shadow: 0 0 calc(3 * var(--u)) var(--accent); }
+  .slide.active .hours i { transform: none; }
+  .axis { display: flex; justify-content: space-between; font-size: calc(2.8 * var(--u)); color: var(--muted); margin-top: calc(1.4 * var(--u)); }
+
+  .chips { display: flex; flex-wrap: wrap; gap: calc(2 * var(--u)); }
+  .chip { padding: calc(2 * var(--u)) calc(3.6 * var(--u)); border-radius: calc(10 * var(--u)); background: rgba(255,255,255,.1); font-size: calc(3.8 * var(--u)); font-weight: 700; }
+  .chip small { color: var(--muted); font-weight: 600; margin-left: calc(1 * var(--u)); }
+  .hl { color: var(--accent); }
+  .emoji { font-size: calc(26 * var(--u)); line-height: 1; }
+  .quote { font-size: calc(5.2 * var(--u)); font-weight: 700; line-height: 1.25; border-left: calc(1.2 * var(--u)) solid var(--accent); padding-left: calc(4 * var(--u)); }
+
+  .actions { display: flex; gap: calc(3 * var(--u)); margin-top: calc(4 * var(--u)); }
+  .btn { flex: 1; border: 0; border-radius: calc(10 * var(--u)); padding: calc(3.8 * var(--u)); font: inherit; font-size: calc(4 * var(--u)); font-weight: 800; cursor: pointer;
+    background: #fff; color: #000; transition: transform .15s; }
+  .btn:hover { transform: scale(1.03); }
+  .btn.ghost { background: rgba(255,255,255,.12); color: #fff; }
+  #hint { position: absolute; z-index: 5; bottom: calc(4 * var(--u)); left: 0; right: 0; text-align: center; font-size: calc(3 * var(--u)); color: rgba(255,255,255,.45); transition: opacity .6s; }
+  #pause { position: absolute; z-index: 6; top: 22px; right: 14px; width: calc(9 * var(--u)); height: calc(9 * var(--u)); border-radius: 50%; border: 0;
+    background: rgba(255,255,255,.12); color: #fff; font-size: calc(3.6 * var(--u)); cursor: pointer; }
+  #story > * { --u: 1cqw; }
+  #sound { position: absolute; z-index: 6; top: 22px; right: calc(14px + 11 * var(--u)); width: calc(9 * var(--u)); height: calc(9 * var(--u));
+    border-radius: 50%; border: 0; background: rgba(255,255,255,.12); color: #fff; font-size: calc(3.6 * var(--u)); cursor: pointer; --u: 1cqw; }
+  #pause { --u: 1cqw; }
+
+  /* Phones and narrow windows keep the 9:16 story; wide screens get a full-screen stage. */
+  @media (min-aspect-ratio: 1/1) and (min-width: 760px) {
+    #story { width: 100vw; height: 100vh; border-radius: 0; box-shadow: none; }
+    #story > *, #sound, #pause { --u: min(0.68vh, 0.48vw); }
+    #backdrop { display: none; }
+    #bars { top: 18px; left: 40px; right: 40px; }
+    #brand { top: 34px; left: 40px; font-size: 14px; }
+    #pause, #sound { top: 30px; width: 40px; height: 40px; font-size: 15px; }
+    #pause { right: 40px; }
+    #sound { right: 90px; }
+    .slide { padding: 9vh 6vw 6vh; align-items: center; }
+    .content { width: min(100%, calc(118 * var(--u))); }
+    .blob.b1 { width: 70vw; height: 70vw; top: -30vw; right: -20vw; }
+    .blob.b2 { width: 60vw; height: 60vw; bottom: -30vw; left: -15vw; }
+    .grid { grid-template-columns: repeat(auto-fit, minmax(calc(36 * var(--u)), 1fr)); }
+    .hours { height: calc(26 * var(--u)); }
+    #hint { font-size: 13px; bottom: 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .blob { animation: none; } }
+</style>
+</head>
+<body>
+<div id="backdrop"></div>
+<div id="story">
+  <div id="bars"></div>
+  <div id="brand">✦ DEV WRAPPED</div>
+  <button id="pause" aria-label="pause">❚❚</button>
+  <button id="sound" aria-label="sound">🔇</button>
+  <div id="slides"></div>
+  <div id="hint"></div>
+</div>
+
+<script>const DATA = /*__DATA__*/null;</script>
+<script>
+(() => {
+  const D = DATA;
+  const L = D.meta.lang === 'fr' ? 'fr' : 'en';
+  const fr = L === 'fr';
+
+  // ---------- i18n ----------
+  const T = fr ? {
+    hint: 'Touche à droite pour avancer · à gauche pour revenir · 🔊 la musique démarre au premier clic (M pour couper)',
+    intro: (n, y) => `${n}, voici ton année ${y} en code.`, introSub: 'Commits, projets, nuits blanches et sessions avec Claude. Tout est là.',
+    tap: 'Touche pour commencer',
+    commitsK: 'Commits', commitsT: 'commits cette année', linesT: (a, d) => `<b>+${a}</b> lignes ajoutées, <b>−${d}</b> supprimées`,
+    reposT: (n, s) => `dans <b>${n}</b> dépôt${n > 1 ? 's' : ''} actif${n > 1 ? 's' : ''} (sur ${s} trouvés)`,
+    ghCommits: (n) => `GitHub en compte <b>${n}</b> en tout, privés compris.`,
+    topK: 'Ton top projets', topT: 'Les projets qui ont tourné en boucle', commits: 'commits', hClaude: 'h avec Claude', prompts: 'prompts',
+    langK: 'Tes genres', langT: 'Ta bande-son, langage par langage', langNote: 'Part des lignes ajoutées',
+    ghK: 'GitHub', ghT: 'contributions sur GitHub', prs: 'pull requests', issues: 'issues', reviews: 'reviews', newRepos: 'nouveaux dépôts',
+    stars: 'étoiles au total', followers: 'followers', privateC: (n) => `dont ${n} privées`,
+    newK: 'Nouveautés', newT: (n) => `${n} nouveau${n > 1 ? 'x' : ''} projet${n > 1 ? 's' : ''} lancé${n > 1 ? 's' : ''} cette année`,
+    calK: 'Ton année', calT: (n, t) => `Actif <span class="hl">${n}</span> jours sur ${t}`, streak: (n) => `Plus longue série : <b>${n} jours</b> d'affilée`,
+    busiest: (d, n) => `Ton jour le plus fou : <b>${d}</b>, avec ${n} commits.`, calNote: 'Chaque case : commits + contributions GitHub + prompts Claude',
+    clockK: 'Ton horloge', clockT: (h) => `Ton heure de pointe : <span class="hl">${h}</span>`, weekdayT: (d) => `Et ton jour préféré, c'est le <b>${d}</b>.`,
+    weekend: (p) => `${p} de ton activité tombe le week-end.`,
+    tokK: 'Claude', tokT: 'tokens échangés avec Claude', tokWords: (n) => `Mis bout à bout, c'est environ <b>${n}×</b> <i>Guerre et Paix</i>.`,
+    tokOut: (n, p) => `Claude t'a écrit <b>${n}</b> tokens de réponses, soit environ <b>${p}</b> pages.`,
+    tokCache: (p) => `${p} de ces tokens sont du contexte relu depuis le cache.`,
+    cost: (c) => `En tarif API, ça vaudrait environ <b>${c}</b>.`, since: (d) => `Tokens comptés depuis le ${d} : Claude Code efface ses anciens journaux.`,
+    sessK: 'Sessions', sessT: 'heures en session avec Claude', sessions: 'sessions', promptsL: 'prompts envoyés', days: 'jours avec Claude', words: 'mots tapés',
+    longest: (h, p, d) => `Ta plus longue session : <b>${h}</b> sur <b>${p}</b>, le ${d}.`, first: (d, p) => `Premier prompt de l'année : le ${d}, sur ${p}.`,
+    estimated: 'Durées estimées pour les sessions anciennes, à partir de tes prompts.',
+    toolsK: 'Dans les coulisses', toolsT: (n) => `Claude a utilisé <span class="hl">${n}</span> outils pour toi`, model: 'Ton modèle préféré', lines: (n) => `Et il a écrit ou modifié <b>${n}</b> lignes de code.`,
+    duoK: 'Toi + Claude', duoT: 'Le duo de l\'année', duoWith: (a, b) => `Les jours avec Claude, tu fais <b>${a}</b> commits par jour, contre <b>${b}</b> sans lui.`,
+    duoAll: (a) => `<b>Tous</b> tes commits tombent un jour où Claude était là, soit ${a} commits par jour en moyenne.`,
+    assisted: (p, n) => `Ton projet le plus assisté : <b>${n}</b>. Claude y a écrit l'équivalent de <b>${p}</b> des lignes.`,
+    handmade: (n, c) => `Ton projet 100 % fait main : <b>${n}</b>, avec ${c} commits sans Claude.`,
+    wordsK: 'Tes commits', wordsT: 'Les mots que tu répètes le plus', fix: (p) => `${p} de tes commits réparent quelque chose. 🔧`,
+    biggest: (a, r) => `Ton plus gros commit : <b>+${a}</b> lignes dans <b>${r}</b>`, firstC: (d) => `Ton premier commit de l'année, le ${d} :`,
+    personaK: 'Ta personnalité de dev', personaT: 'Cette année, tu étais…',
+    outroK: 'Ton Wrapped', outroT: (y) => `C'était ton ${y}.`, download: 'Télécharger la carte', replay: 'Revoir', share: 'Partage-la, elle ne contient que des stats globales.',
+    activeDays: 'jours actifs', hoursClaude: 'h avec Claude', tokens: 'tokens', topProjects: 'Top projets', topLangs: 'Top langages', linesAdded: 'lignes ajoutées',
+    weekdays: ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'],
+  } : {
+    hint: 'Tap right to go forward · left to go back · 🔊 music starts on first tap (M to mute)',
+    intro: (n, y) => `${n}, this was your ${y} in code.`, introSub: 'Commits, projects, late nights and Claude sessions. It is all here.',
+    tap: 'Tap to start',
+    commitsK: 'Commits', commitsT: 'commits this year', linesT: (a, d) => `<b>+${a}</b> lines added, <b>−${d}</b> removed`,
+    reposT: (n, s) => `across <b>${n}</b> active repo${n > 1 ? 's' : ''} (out of ${s} found)`,
+    ghCommits: (n) => `GitHub counts <b>${n}</b> in total, private ones included.`,
+    topK: 'Your top projects', topT: 'The projects you had on repeat', commits: 'commits', hClaude: 'h with Claude', prompts: 'prompts',
+    langK: 'Your genres', langT: 'Your soundtrack, language by language', langNote: 'Share of lines added',
+    ghK: 'GitHub', ghT: 'contributions on GitHub', prs: 'pull requests', issues: 'issues', reviews: 'reviews', newRepos: 'new repos',
+    stars: 'stars overall', followers: 'followers', privateC: (n) => `${n} of them private`,
+    newK: 'New releases', newT: (n) => `${n} new project${n > 1 ? 's' : ''} started this year`,
+    calK: 'Your year', calT: (n, t) => `Active on <span class="hl">${n}</span> of ${t} days`, streak: (n) => `Longest streak: <b>${n} days</b> in a row`,
+    busiest: (d, n) => `Your wildest day: <b>${d}</b>, with ${n} commits.`, calNote: 'Each cell: commits + GitHub contributions + Claude prompts',
+    clockK: 'Your clock', clockT: (h) => `Your peak hour: <span class="hl">${h}</span>`, weekdayT: (d) => `And your favourite day is <b>${d}</b>.`,
+    weekend: (p) => `${p} of your activity happens on weekends.`,
+    tokK: 'Claude', tokT: 'tokens exchanged with Claude', tokWords: (n) => `End to end, that is about <b>${n}×</b> <i>War and Peace</i>.`,
+    tokOut: (n, p) => `Claude wrote you <b>${n}</b> tokens of replies, about <b>${p}</b> pages.`,
+    tokCache: (p) => `${p} of these tokens are context re-read from cache.`,
+    cost: (c) => `At API prices, that would be worth about <b>${c}</b>.`, since: (d) => `Tokens counted since ${d}: Claude Code deletes old logs.`,
+    sessK: 'Sessions', sessT: 'hours in session with Claude', sessions: 'sessions', promptsL: 'prompts sent', days: 'days with Claude', words: 'words typed',
+    longest: (h, p, d) => `Your longest session: <b>${h}</b> on <b>${p}</b>, ${d}.`, first: (d, p) => `First prompt of the year: ${d}, on ${p}.`,
+    estimated: 'Durations of older sessions are estimated from your prompts.',
+    toolsK: 'Behind the scenes', toolsT: (n) => `Claude used <span class="hl">${n}</span> tools for you`, model: 'Your favourite model', lines: (n) => `And it wrote or edited <b>${n}</b> lines of code.`,
+    duoK: 'You + Claude', duoT: 'Duo of the year', duoWith: (a, b) => `On days with Claude you make <b>${a}</b> commits a day, versus <b>${b}</b> without.`,
+    duoAll: (a) => `<b>Every</b> commit you made landed on a Claude day: ${a} commits a day on average.`,
+    assisted: (p, n) => `Your most assisted project: <b>${n}</b>. Claude wrote the equivalent of <b>${p}</b> of its lines.`,
+    handmade: (n, c) => `Your 100% handmade project: <b>${n}</b>, ${c} commits without Claude.`,
+    wordsK: 'Your commits', wordsT: 'The words you repeat the most', fix: (p) => `${p} of your commits fix something. 🔧`,
+    biggest: (a, r) => `Your biggest commit: <b>+${a}</b> lines in <b>${r}</b>`, firstC: (d) => `Your first commit of the year, ${d}:`,
+    personaK: 'Your dev personality', personaT: 'This year, you were…',
+    outroK: 'Your Wrapped', outroT: (y) => `That was your ${y}.`, download: 'Download the card', replay: 'Replay', share: 'Share it: it only holds overall stats.',
+    activeDays: 'active days', hoursClaude: 'h with Claude', tokens: 'tokens', topProjects: 'Top projects', topLangs: 'Top languages', linesAdded: 'lines added',
+    weekdays: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+  };
+  const PERSONA = fr ? {
+    owl: ['🦉', 'Oiseau de nuit', "Ton meilleur code s'écrit quand tout le monde dort."],
+    lark: ['🐓', 'Lève-tôt', 'Le premier commit part avant le café.'],
+    office: ['💼', 'Pro du 9h–18h', 'Régulier, carré, efficace. Le code aux heures de bureau.'],
+    evening: ['🌙', 'Dev du soir', 'La journée pour les autres, la soirée pour tes projets.'],
+  } : {
+    owl: ['🦉', 'Night Owl', 'Your best code happens while everyone else sleeps.'],
+    lark: ['🐓', 'Early Bird', 'First commit ships before the coffee.'],
+    office: ['💼', '9-to-5 Pro', 'Steady, tidy, efficient. Code during office hours.'],
+    evening: ['🌙', 'Evening Hacker', 'Days for everyone else, evenings for your projects.'],
+  };
+  const BADGES = fr ? {
+    weekend: '⚔️ Guerrier du week-end', firefighter: '🔥 Pompier', aiDuo: '🤖 Binôme de Claude', marathon: '🏃 Marathonien',
+    explorer: '🧭 Explorateur', bigbang: '💥 Big Bang', steady: '📈 Régulier',
+  } : {
+    weekend: '⚔️ Weekend Warrior', firefighter: '🔥 Firefighter', aiDuo: '🤖 Claude\'s Pair', marathon: '🏃 Marathoner',
+    explorer: '🧭 Explorer', bigbang: '💥 Big Bang', steady: '📈 Steady',
+  };
+
+  // ---------- formatting ----------
+  const nf = new Intl.NumberFormat(L);
+  const cf = new Intl.NumberFormat(L, { notation: 'compact', maximumFractionDigits: 1 });
+  const pf = new Intl.NumberFormat(L, { style: 'percent', maximumFractionDigits: 0 });
+  const mf = new Intl.NumberFormat(L, { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+  const n = (x) => nf.format(Math.round(x));
+  const c = (x) => cf.format(x);
+  const p = (x) => pf.format(x);
+  const h1 = (x) => new Intl.NumberFormat(L, { maximumFractionDigits: x < 10 ? 1 : 0 }).format(x);
+  const day = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString(L, { day: 'numeric', month: 'long' });
+  const short = (name) => (name || '').split('/').pop();
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  const hourLabel = (hr) => (fr ? `${hr}h` : `${hr % 12 || 12} ${hr < 12 ? 'AM' : 'PM'}`);
+  const counter = (v, fmt = 'int') => `<span data-count="${v}" data-fmt="${fmt}">0</span>`;
+
+  // ---------- slides ----------
+  const PALETTES = [
+    ['#1ed760', '#7b2ff7'], ['#ff4fd8', '#3a0ca3'], ['#ffb703', '#fb5607'], ['#00f5d4', '#00bbf9'], ['#f15bb5', '#9b5de5'],
+    ['#4cc9f0', '#4361ee'], ['#d97757', '#7a2e1a'], ['#ff7a59', '#c2185b'], ['#e8b4ff', '#6a00f4'], ['#a7f432', '#0f9b8e'],
+    ['#ffd166', '#ef476f'], ['#06d6a0', '#118ab2'], ['#fe6d73', '#ffcb77'], ['#90e0ef', '#7209b7'],
+  ];
+  const slides = [];
+  const add = (html, opts = {}) => slides.push({ html, ...opts });
+  const G = D.git, GH = D.github, C = D.claude, R = D.rhythm;
+
+  add(`
+    <div class="kicker a" style="--i:0">${D.meta.year} · Wrapped</div>
+    <h1 class="a" style="--i:1">${esc(T.intro(D.meta.name, D.meta.year))}</h1>
+    <p class="lead a" style="--i:2">${T.introSub}</p>
+    <p class="note a" style="--i:4">↦ ${T.tap}</p>`, { dur: 6 });
+
+  if (G && G.commits) {
+    add(`
+      <div class="kicker a" style="--i:0">${T.commitsK}</div>
+      <div class="big pop" style="--i:1">${counter(G.commits)}</div>
+      <h2 class="a" style="--i:2">${T.commitsT}</h2>
+      <p class="lead a" style="--i:3">${T.linesT(n(G.added), n(G.deleted))}</p>
+      <p class="lead a" style="--i:4">${T.reposT(G.reposActive, G.reposScanned)}</p>
+      ${G.commitsGitHub && G.commitsGitHub > G.commits ? `<p class="note a" style="--i:5">${T.ghCommits(n(G.commitsGitHub))}</p>` : ''}`);
+  }
+
+  if (D.projects.length) {
+    const max = Math.max(...D.projects.map((x) => x.commits + x.hours * 2 + x.prompts * .5)) || 1;
+    add(`
+      <div class="kicker a" style="--i:0">${T.topK}</div>
+      <h2 class="a" style="--i:1">${T.topT}</h2>
+      <div class="rank">${D.projects.slice(0, 5).map((x, i) => {
+        const bits = [x.commits && `${n(x.commits)} ${T.commits}`, x.hours >= .1 && `${h1(x.hours)} ${T.hClaude}`, !x.hours && x.prompts && `${n(x.prompts)} ${T.prompts}`].filter(Boolean).join(' · ');
+        const w = (x.commits + x.hours * 2 + x.prompts * .5) / max * 100;
+        return `<div class="row a" style="--i:${i + 2}"><div class="n">${i + 1}</div>
+          <div><div class="t">${esc(short(x.name))}</div><div class="s">${bits}</div><div class="bar"><i style="--w:${w}%;--i:${i};${x.color ? `--c:${x.color}` : ''}"></i></div></div>
+          <div class="r">${x.lang ? esc(x.lang) : ''}</div></div>`;
+      }).join('')}</div>`);
+  }
+
+  if (G && G.languages.length) {
+    const top = G.languages[0].share;
+    add(`
+      <div class="kicker a" style="--i:0">${T.langK}</div>
+      <h2 class="a" style="--i:1">${T.langT}</h2>
+      <div class="rank">${G.languages.slice(0, 5).map((x, i) => `
+        <div class="row a" style="--i:${i + 2}"><div class="n">${i + 1}</div>
+          <div><div class="t">${esc(x.name)}</div><div class="bar"><i style="--w:${x.share / top * 100}%;--c:${x.color};--i:${i}"></i></div></div>
+          <div class="r">${p(x.share)}</div></div>`).join('')}</div>
+      <p class="note a" style="--i:8">${T.langNote}</p>`);
+  }
+
+  if (GH && GH.totals && GH.totals.contributions) {
+    const t = GH.totals;
+    const tiles = [[t.prs, T.prs], [t.issues, T.issues], [t.reviews, T.reviews], [GH.newReposCount, T.newRepos], [GH.totalStars, T.stars], [GH.followers, T.followers]]
+      .filter(([v]) => v > 0).slice(0, 4);
+    add(`
+      <div class="kicker a" style="--i:0">${T.ghK}${D.meta.login ? ` · @${esc(D.meta.login)}` : ''}</div>
+      <div class="big pop" style="--i:1">${counter(t.contributions)}</div>
+      <h2 class="a" style="--i:2">${T.ghT}</h2>
+      ${t.private ? `<p class="note a" style="--i:3">${T.privateC(n(t.private))}</p>` : ''}
+      <div class="grid">${tiles.map(([v, l], i) => `<div class="tile a" style="--i:${i + 3}"><div class="v">${counter(v)}</div><div class="l">${l}</div></div>`).join('')}</div>`);
+  }
+
+  const newOnes = GH && GH.newRepos && GH.newRepos.length ? GH.newRepos.map((r) => ({ name: r.name, sub: [r.lang, r.stars ? `★ ${r.stars}` : ''].filter(Boolean).join(' · ') }))
+    : (G && G.newLocal.length ? G.newLocal.map((r) => ({ name: r, sub: '' })) : []);
+  if (newOnes.length) {
+    add(`
+      <div class="kicker a" style="--i:0">${T.newK}</div>
+      <div class="big pop" style="--i:1">${counter(newOnes.length)}</div>
+      <h2 class="a" style="--i:2">${T.newT(newOnes.length)}</h2>
+      <div class="chips">${newOnes.slice(0, 8).map((r, i) => `<span class="chip a" style="--i:${i + 3}">${esc(short(r.name))}${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</span>`).join('')}</div>`);
+  }
+
+  if (R.activeDays) {
+    const vals = R.calendar.map((x) => x[1]).filter((v) => v > 0).sort((a, b) => a - b);
+    const q = (f) => vals[Math.floor((vals.length - 1) * f)] || 1;
+    const [q1, q2, q3] = [q(.25), q(.5), q(.8)];
+    const first = new Date(R.calendar[0][0] + 'T12:00:00');
+    const offset = (first.getDay() + 6) % 7; // weeks start on Monday
+    const cells = Array(offset).fill('<i class="x"></i>').concat(R.calendar.map(([d, v], k) => {
+      const lvl = !v ? '' : v <= q1 ? 'l1' : v <= q2 ? 'l2' : v <= q3 ? 'l3' : 'l4';
+      return `<i class="${lvl}" style="--d:${k}" title="${d}: ${v}"></i>`;
+    }));
+    add(`
+      <div class="kicker a" style="--i:0">${T.calK}</div>
+      <h2 class="a" style="--i:1">${T.calT(R.activeDays, R.totalDays)}</h2>
+      <div class="heat a" style="--i:2">${cells.join('')}</div>
+      ${R.streak.len > 1 ? `<p class="lead a" style="--i:3">${T.streak(R.streak.len)} <span class="note">(${day(R.streak.from)} → ${day(R.streak.to)})</span></p>` : ''}
+      ${G && G.busiestDay ? `<p class="lead a" style="--i:4">${T.busiest(day(G.busiestDay.date), G.busiestDay.commits)}</p>` : ''}
+      <p class="note a" style="--i:5">${T.calNote}</p>`);
+  }
+
+  if (R.peakHour !== null) {
+    const max = Math.max(...R.hours) || 1;
+    add(`
+      <div class="kicker a" style="--i:0">${T.clockK}</div>
+      <h2 class="a" style="--i:1">${T.clockT(hourLabel(R.peakHour))}</h2>
+      <div class="a" style="--i:2"><div class="hours">${R.hours.map((v, k) => `<i class="${k === R.peakHour ? 'peak' : ''}" style="--h:${v / max * 100}%;--k:${k}"></i>`).join('')}</div>
+        <div class="axis"><span>${hourLabel(0)}</span><span>${hourLabel(6)}</span><span>${hourLabel(12)}</span><span>${hourLabel(18)}</span><span>${hourLabel(23)}</span></div></div>
+      <p class="lead a" style="--i:3">${T.weekdayT(T.weekdays[R.peakWeekday])}</p>
+      <p class="note a" style="--i:4">${T.weekend(p(R.weekendShare))}</p>`);
+  }
+
+  if (C && C.tokens) {
+    const warAndPeace = C.tokens * 0.75 / 587000;
+    add(`
+      <div class="kicker a" style="--i:0">${T.tokK}</div>
+      <div class="big pop" style="--i:1">${counter(C.tokens, 'compact')}</div>
+      <h2 class="a" style="--i:2">${T.tokT}</h2>
+      <p class="lead a" style="--i:3">${T.tokWords(n(warAndPeace))}</p>
+      <p class="lead a" style="--i:4">${T.tokOut(c(C.output), n(C.output * .75 / 300))}</p>
+      ${C.cost ? `<p class="lead a" style="--i:5">${T.cost(mf.format(C.cost))}</p>` : ''}
+      <p class="note a" style="--i:6">${T.tokCache(p(C.cacheRead / C.tokens))}${C.tokensSince ? ' ' + T.since(day(C.tokensSince)) : ''}</p>`, { palette: 6 });
+  }
+
+  if (C && C.sessions) {
+    add(`
+      <div class="kicker a" style="--i:0">${T.sessK}</div>
+      <div class="big pop" style="--i:1">${counter(C.activeHours, 'h')}</div>
+      <h2 class="a" style="--i:2">${T.sessT}</h2>
+      <div class="grid">
+        <div class="tile a" style="--i:3"><div class="v">${counter(C.sessions)}</div><div class="l">${T.sessions}</div></div>
+        <div class="tile a" style="--i:4"><div class="v">${counter(C.prompts)}</div><div class="l">${T.promptsL}</div></div>
+        <div class="tile a" style="--i:5"><div class="v">${counter(C.days)}</div><div class="l">${T.days}</div></div>
+        <div class="tile a" style="--i:6"><div class="v">${counter(C.words, 'compact')}</div><div class="l">${T.words}</div></div>
+      </div>
+      ${C.longestSession ? `<p class="lead a" style="--i:7">${T.longest(h1(C.longestSession.hours) + ' h', esc(C.longestSession.project), day(C.longestSession.date))}</p>` : ''}
+      ${C.estimatedSessions ? `<p class="note a" style="--i:8">${T.estimated}</p>` : ''}`, { palette: 7 });
+  }
+
+  if (C && C.toolCalls) {
+    const max = C.tools[0].count;
+    add(`
+      <div class="kicker a" style="--i:0">${T.toolsK}</div>
+      <h2 class="a" style="--i:1">${T.toolsT(n(C.toolCalls))}</h2>
+      <div class="rank">${C.tools.slice(0, 5).map((x, i) => `
+        <div class="row a" style="--i:${i + 2}"><div class="n">${i + 1}</div>
+          <div><div class="t">${esc(x.name)}</div><div class="bar"><i style="--w:${x.count / max * 100}%;--i:${i}"></i></div></div>
+          <div class="r">${n(x.count)}</div></div>`).join('')}</div>
+      ${C.models.length ? `<p class="lead a" style="--i:8">${T.model} : <b>${esc(C.models.slice().sort((a, b) => b.tokens - a.tokens)[0].name)}</b></p>` : ''}
+      ${C.linesWritten ? `<p class="lead a" style="--i:9">${T.lines(n(C.linesWritten))}</p>` : ''}`, { palette: 8 });
+  }
+
+  const X = D.cross;
+  if (X && (X.withClaude || X.assisted || X.handmade)) {
+    const w = X.withClaude;
+    add(`
+      <div class="kicker a" style="--i:0">${T.duoK}</div>
+      <div class="emoji pop" style="--i:1">🧑‍💻🤝🤖</div>
+      <h2 class="a" style="--i:2">${T.duoT}</h2>
+      ${w && w.daysWith ? `<p class="lead a" style="--i:3">${w.commitsPerDayWithout > 0 ? T.duoWith(h1(w.commitsPerDayWith), h1(w.commitsPerDayWithout)) : T.duoAll(h1(w.commitsPerDayWith))}</p>` : ''}
+      ${X.assisted ? `<p class="lead a" style="--i:4">${T.assisted(p(X.assisted.share), esc(short(X.assisted.name)))}</p>` : ''}
+      ${X.handmade ? `<p class="lead a" style="--i:5">${T.handmade(esc(short(X.handmade.name)), n(X.handmade.commits))}</p>` : ''}`, { palette: 9 });
+  }
+
+  if (G && G.words.length) {
+    add(`
+      <div class="kicker a" style="--i:0">${T.wordsK}</div>
+      <h2 class="a" style="--i:1">${T.wordsT}</h2>
+      <div class="chips">${G.words.map((x, i) => `<span class="chip pop" style="--i:${i + 2};font-size:calc(${Math.max(3.6, 7 - i * .7)} * var(--u))">${esc(x.word)}<small>×${x.count}</small></span>`).join('')}</div>
+      ${G.fixShare > .05 ? `<p class="lead a" style="--i:8">${T.fix(p(G.fixShare))}</p>` : ''}
+      ${G.biggest ? `<p class="lead a" style="--i:9">${T.biggest(n(G.biggest.added), esc(short(G.biggest.repo)))}</p>` : ''}
+      ${G.first ? `<p class="note a" style="--i:10">${T.firstC(day(G.first.date))}</p><p class="quote a" style="--i:11">“${esc(G.first.msg)}”</p>` : ''}`, { palette: 10 });
+  }
+
+  if (D.persona.main) {
+    const [emo, title, desc] = PERSONA[D.persona.main];
+    add(`
+      <div class="kicker a" style="--i:0">${T.personaK}</div>
+      <p class="lead a" style="--i:1">${T.personaT}</p>
+      <div class="emoji pop" style="--i:2">${emo}</div>
+      <h1 class="a" style="--i:3">${title}</h1>
+      <p class="lead a" style="--i:4">${desc}</p>
+      <div class="chips">${D.persona.badges.map((b, i) => `<span class="chip a" style="--i:${i + 5}">${BADGES[b]}</span>`).join('')}</div>`, { palette: 11 });
+  }
+
+  // summary
+  const summary = [];
+  if (G && G.commits) summary.push([n(G.commits), T.commits]);
+  if (G && G.added) summary.push([c(G.added), T.linesAdded]);
+  if (R.activeDays) summary.push([n(R.activeDays), T.activeDays]);
+  if (C && C.tokens) summary.push([c(C.tokens), T.tokens]);
+  if (C && C.activeHours) summary.push([h1(C.activeHours), T.hoursClaude]);
+  if (GH && GH.totals && GH.totals.contributions) summary.push([n(GH.totals.contributions), 'contributions']);
+  add(`
+    <div class="kicker a" style="--i:0">${T.outroK}</div>
+    <h1 class="a" style="--i:1">${esc(T.outroT(D.meta.year))}</h1>
+    <div class="grid">${summary.slice(0, 6).map(([v, l], i) => `<div class="tile a" style="--i:${i + 2}"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('')}</div>
+    <div class="actions a" style="--i:8"><button class="btn" id="dl">⬇ ${T.download}</button><button class="btn ghost" id="replay">↺ ${T.replay}</button></div>
+    <p class="note a" style="--i:9">${T.share}</p>`, { palette: 12, final: true });
+
+  // ---------- runtime ----------
+  const root = document.getElementById('slides');
+  const barsEl = document.getElementById('bars');
+  const story = document.getElementById('story');
+  root.innerHTML = slides.map((s) => `<section class="slide"><div class="blob b1"></div><div class="blob b2"></div><div class="content">${s.html}</div></section>`).join('');
+  barsEl.innerHTML = slides.map(() => '<i><b></b></i>').join('');
+  document.getElementById('hint').textContent = T.hint;
+  const els = [...root.children];
+  const bars = [...barsEl.children];
+  let cur = -1, timer = null, paused = false, remaining = 0, startedAt = 0;
+
+  function animateCounters(el) {
+    el.querySelectorAll('[data-count]').forEach((node) => {
+      const target = Number(node.dataset.count), fmt = node.dataset.fmt;
+      const show = (v) => (node.textContent = fmt === 'compact' ? c(v) : fmt === 'h' ? h1(v) : n(v));
+      const t0 = performance.now(), dur = 1600;
+      const tick = (t) => {
+        const k = Math.min(1, (t - t0) / dur);
+        show(target * (1 - Math.pow(1 - k, 4)));
+        if (k < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+  }
+
+  function schedule(ms) {
+    clearTimeout(timer);
+    remaining = ms;
+    startedAt = Date.now();
+    if (!paused && !slides[cur].final) timer = setTimeout(() => go(cur + 1), ms);
+  }
+
+  function go(i) {
+    if (i < 0 || i >= slides.length) return;
+    cur = i;
+    const pal = PALETTES[slides[i].palette ?? i % PALETTES.length];
+    story.style.setProperty('--accent', pal[0]);
+    story.style.setProperty('--a2', pal[1]);
+    document.getElementById('backdrop').style.background = `radial-gradient(circle at 30% 30%, ${pal[0]}, transparent 60%), radial-gradient(circle at 70% 70%, ${pal[1]}, transparent 60%)`;
+    els.forEach((el, k) => el.classList.toggle('active', k === i));
+    const dur = (slides[i].dur || 9) * 1000;
+    bars.forEach((b, k) => {
+      b.className = k < i ? 'done' : '';
+      b.style.setProperty('--dur', dur + 'ms');
+    });
+    void bars[i].offsetWidth;
+    bars[i].className = slides[i].final ? 'done' : 'now';
+    animateCounters(els[i]);
+    if (i > 0) document.getElementById('hint').style.opacity = 0;
+    schedule(dur);
+  }
+
+  function togglePause(force) {
+    paused = force ?? !paused;
+    story.classList.toggle('paused', paused);
+    document.getElementById('pause').textContent = paused ? '▶' : '❚❚';
+    if (paused) {
+      clearTimeout(timer);
+      remaining -= Date.now() - startedAt;
+    } else schedule(Math.max(remaining, 800));
+  }
+
+  story.addEventListener('click', (e) => {
+    if (e.target.closest('#sound')) return Music.toggle();
+    if (!Music.started()) Music.set(true);
+    if (e.target.closest('#pause')) return togglePause();
+    if (e.target.closest('#dl')) return downloadCard();
+    if (e.target.closest('#replay')) return go(0);
+    if (e.target.closest('button')) return;
+    const r = story.getBoundingClientRect();
+    go(e.clientX - r.left < r.width / 3 ? cur - 1 : cur + 1);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'm' || e.key === 'M') return Music.toggle();
+    if (!Music.started()) Music.set(true);
+    if (e.key === 'ArrowRight' || e.key === 'Enter') go(cur + 1);
+    else if (e.key === 'ArrowLeft') go(cur - 1);
+    else if (e.key === ' ') { e.preventDefault(); togglePause(); }
+  });
+
+
+  // ---------- ambient music (synthesised: no file, no network, nothing to license) ----------
+  const Music = (() => {
+    let ctx = null, master = null, on = false, timer = null, step = 0, nextAt = 0;
+    const midi = (m) => 440 * Math.pow(2, (m - 69) / 12);
+    // Am9 - Fmaj7 - Cmaj7 - G6 : warm lo-fi loop, 4 beats per chord at 72 BPM
+    const CHORDS = [[57, 60, 64, 67, 71], [53, 57, 60, 64, 67], [48, 55, 59, 64, 67], [55, 59, 62, 64, 69]];
+    const BEAT = 60 / 72;
+
+    function reverb() {
+      const len = ctx.sampleRate * 3.2, buf = ctx.createBuffer(2, len, ctx.sampleRate);
+      for (let ch = 0; ch < 2; ch++) {
+        const d = buf.getChannelData(ch);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6);
+      }
+      const conv = ctx.createConvolver();
+      conv.buffer = buf;
+      return conv;
+    }
+
+    function init() {
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      master = ctx.createGain();
+      master.gain.value = 0;
+      const comp = ctx.createDynamicsCompressor();
+      const rev = reverb(), wet = ctx.createGain(), dry = ctx.createGain();
+      wet.gain.value = 0.45; dry.gain.value = 0.7;
+      master.connect(dry).connect(comp);
+      master.connect(rev).connect(wet).connect(comp);
+      comp.connect(ctx.destination);
+    }
+
+    function voice(freq, t, dur, { type = 'triangle', gain = 0.05, attack = 1.2, cutoff = 1100, detune = 0 } = {}) {
+      const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
+      o.type = type; o.frequency.value = freq; o.detune.value = detune;
+      f.type = 'lowpass'; f.frequency.value = cutoff; f.Q.value = 0.4;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(gain, t + attack);
+      g.gain.setTargetAtTime(0, t + dur - 0.2, dur * 0.25);
+      o.connect(f).connect(g).connect(master);
+      o.start(t); o.stop(t + dur * 2);
+    }
+
+    function schedule() {
+      while (nextAt < ctx.currentTime + 1.5) {
+        const chord = CHORDS[Math.floor(step / 16) % CHORDS.length];
+        const t = nextAt, s16 = step % 16;
+        if (s16 === 0) {
+          const len = BEAT * 4 + 0.6;
+          chord.slice(0, 4).forEach((m) => { voice(midi(m), t, len, { detune: -6 }); voice(midi(m), t, len, { type: 'sawtooth', gain: 0.012, cutoff: 700, detune: 7 }); });
+          voice(midi(chord[0] - 12), t, len, { type: 'sine', gain: 0.09, attack: 0.4, cutoff: 400 });
+        }
+        // soft pluck arpeggio on eighth notes, with a few rests so it breathes
+        if (s16 % 2 === 0 && Math.random() > 0.25) {
+          const m = chord[Math.floor(Math.random() * chord.length)] + 12;
+          voice(midi(m), t, 0.9, { type: 'sine', gain: 0.035, attack: 0.01, cutoff: 3000 });
+        }
+        // brushed hi-hat-ish tick
+        if (s16 % 4 === 2) {
+          const n = ctx.createBufferSource(), b = ctx.createBuffer(1, 2048, ctx.sampleRate), d = b.getChannelData(0);
+          for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+          const hp = ctx.createBiquadFilter(), g = ctx.createGain();
+          hp.type = 'highpass'; hp.frequency.value = 7000; g.gain.value = 0.025;
+          n.buffer = b; n.connect(hp).connect(g).connect(master); n.start(t);
+        }
+        nextAt += BEAT / 4;
+        step++;
+      }
+    }
+
+    function set(state) {
+      if (!ctx) init();
+      on = state;
+      ctx.resume();
+      const now = ctx.currentTime;
+      master.gain.cancelScheduledValues(now);
+      master.gain.setTargetAtTime(on ? 0.55 : 0, now, on ? 1.2 : 0.3);
+      if (on && !timer) {
+        nextAt = ctx.currentTime + 0.1;
+        timer = setInterval(schedule, 250);
+        schedule();
+      }
+      if (!on && timer) setTimeout(() => { if (!on) { clearInterval(timer); timer = null; } }, 1500);
+      document.getElementById('sound').textContent = on ? '🔊' : '🔇';
+    }
+    return { set, toggle: () => set(!on), get on() { return on; }, started: () => Boolean(ctx) };
+  })();
+
+  // ---------- shareable card (drawn by hand: no dependency, no upload) ----------
+  function downloadCard() {
+    const W = 1080, H = 1920;
+    const cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    const g = cv.getContext('2d');
+    const font = getComputedStyle(document.body).fontFamily;
+    const [c1, c2] = PALETTES[0];
+    g.fillStyle = '#0b0b10'; g.fillRect(0, 0, W, H);
+    const blob = (x, y, r, col) => {
+      const rg = g.createRadialGradient(x, y, 0, x, y, r);
+      rg.addColorStop(0, col + 'cc'); rg.addColorStop(1, col + '00');
+      g.fillStyle = rg; g.fillRect(0, 0, W, H);
+    };
+    blob(W * .95, H * .05, 900, c1); blob(W * .05, H * .98, 900, c2);
+    const text = (s, x, y, size, weight = 800, color = '#fff', align = 'left') => {
+      g.font = `${weight} ${size}px ${font}`; g.fillStyle = color; g.textAlign = align; g.fillText(s, x, y);
+    };
+    const fit = (s, max, size, weight) => {
+      g.font = `${weight} ${size}px ${font}`;
+      let out = s;
+      while (g.measureText(out).width > max && out.length > 3) out = out.slice(0, -2);
+      return out === s ? s : out + '…';
+    };
+    text('✦ DEV WRAPPED', 80, 140, 34, 800, 'rgba(255,255,255,.8)');
+    text(String(D.meta.year), 80, 330, 200, 900);
+    text(fit(D.meta.name, W - 160, 64, 800), 80, 420, 64, 800, c1);
+
+    const col = (title, items, x) => {
+      text(title.toUpperCase(), x, 560, 30, 800, 'rgba(255,255,255,.6)');
+      items.slice(0, 5).forEach((it, i) => {
+        text(String(i + 1), x, 640 + i * 78, 48, 900, c1);
+        g.font = `750 42px ${font}`;
+        let s = it; while (g.measureText(s).width > 380 && s.length > 3) s = s.slice(0, -2);
+        text(s === it ? s : s + '…', x + 56, 640 + i * 78, 42, 750);
+      });
+    };
+    col(T.topProjects, D.projects.map((x) => short(x.name)), 80);
+    col(T.topLangs, (G ? G.languages : []).map((x) => x.name), 580);
+
+    summary.slice(0, 6).forEach(([v, l], i) => {
+      const x = 80 + (i % 2) * 470, y = 1080 + Math.floor(i / 2) * 190;
+      g.fillStyle = 'rgba(255,255,255,.09)';
+      g.beginPath(); g.roundRect(x, y, 450, 165, 28); g.fill();
+      text(v, x + 32, y + 88, 64, 900);
+      text(l, x + 32, y + 135, 30, 600, 'rgba(255,255,255,.65)');
+    });
+    if (D.persona.main) {
+      const [emo, title] = PERSONA[D.persona.main];
+      text(`${emo} ${title}`, 80, 1730, 64, 900);
+      text(D.persona.badges.map((b) => BADGES[b]).join('   '), 80, 1800, 32, 700, 'rgba(255,255,255,.75)');
+    }
+    const a = document.createElement('a');
+    a.download = `dev-wrapped-${D.meta.year}.png`;
+    a.href = cv.toDataURL('image/png');
+    a.click();
+  }
+
+  go(0);
+})();
+</script>
+</body>
+</html>

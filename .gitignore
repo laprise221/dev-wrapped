@@ -1,0 +1,5 @@
+node_modules/
+.env
+dev-wrapped-*.html
+dev-wrapped-*.json
+preview/

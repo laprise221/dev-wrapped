@@ -1,0 +1,31 @@
+{
+  "name": "dev-wrapped",
+  "version": "1.0.0",
+  "description": "Your year in code, Spotify Wrapped style: Git commits, GitHub activity and Claude Code usage turned into an animated story.",
+  "type": "module",
+  "scripts": {
+    "start": "node bin/cli.js"
+  },
+  "bin": {
+    "dev-wrapped": "bin/cli.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "skill",
+    ".env.example"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "wrapped",
+    "git",
+    "github",
+    "claude",
+    "claude-code",
+    "stats",
+    "year-in-review"
+  ],
+  "license": "MIT"
+}
