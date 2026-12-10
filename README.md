@@ -26,8 +26,9 @@ Prérequis : [Node.js](https://nodejs.org) 18 ou plus récent et [Git](https://g
    Ou télécharge le ZIP depuis GitHub (bouton *Code → Download ZIP*), décompresse-le et ouvre un terminal dans le dossier.
 
 2. **(Optionnel) Configure-le** : rien n'est obligatoire. Ton pseudo GitHub est trouvé tout seul dans l'adresse de tes
-   dépôts (`github.com/ton-pseudo/...`). Pour aller plus loin, copie `.env.example` en `.env`, par exemple pour
-   ajouter un `GITHUB_TOKEN` (contributions privées, PR, reviews) ou choisir les dossiers à analyser.
+   dépôts (`github.com/ton-pseudo/...`), et ta connexion GitHub aussi dans la plupart des cas
+   (voir [Le token GitHub](#-le-token-github-facultatif)). Pour choisir les dossiers à analyser ou la langue,
+   copie `.env.example` en `.env`.
 
 3. **Lance-le**
 
@@ -44,6 +45,60 @@ Prérequis : [Node.js](https://nodejs.org) 18 ou plus récent et [Git](https://g
    - dernière slide : **Télécharger la carte** pour obtenir l'image PNG à partager
 
 Sur ordinateur, le Wrapped s'affiche en plein écran ; sur téléphone (ou une fenêtre étroite), il garde le format story vertical.
+
+## 🔑 Le token GitHub (facultatif)
+
+### À quoi il sert
+
+Sans token, le script ne voit de GitHub que ce que tout le monde voit sur ton profil : tes dépôts **publics** et ton
+nombre de contributions. Avec un token, GitHub sait que c'est toi et donne aussi :
+
+- tes dépôts **privés** créés dans l'année ;
+- tes contributions dans des dépôts privés ;
+- le nombre de **pull requests**, d'**issues** et de **reviews** ;
+- les commits par dépôt selon GitHub.
+
+Tes commits sont de toute façon comptés depuis les dépôts présents sur ton ordinateur, privés compris :
+le token ajoute surtout ce qui est sur GitHub mais pas sur ta machine.
+
+### Le script le trouve souvent tout seul
+
+Il essaie, dans cet ordre :
+
+1. un `GITHUB_TOKEN` écrit dans ton `.env` ;
+2. la connexion de la [CLI GitHub](https://cli.github.com), si tu as fait `gh auth login` ;
+3. **la connexion GitHub que Git a enregistrée** quand tu as fait un `git push` ou un `git clone` en HTTPS
+   (Gestionnaire d'identifiants Git sur Windows, Trousseau sur macOS).
+
+Si l'une marche, tu n'as rien à faire : le terminal affiche `signed in with ...`. Le token n'est utilisé que pour
+**lire** tes statistiques. Il n'est jamais affiché ni écrit dans le Wrapped. Pour désactiver l'option 3, mets
+`WRAPPED_NO_GIT_CREDENTIAL=1` dans ton `.env`.
+
+### Créer un token à la main
+
+Seulement si le terminal affiche `no token: public data` et que tu veux tes stats privées.
+
+1. Sur [github.com](https://github.com), clique sur ta **photo de profil** en haut à droite, puis **Settings**.
+2. Tout en bas du menu de gauche : **Developer settings**.
+3. **Personal access tokens** → **Tokens (classic)** → **Generate new token** → **Generate new token (classic)**.
+   Lien direct : <https://github.com/settings/tokens/new>
+4. Remplis le formulaire :
+   - **Note** : `dev-wrapped` (pour t'en souvenir) ;
+   - **Expiration** : 7 ou 30 jours suffisent, tu n'en as besoin qu'au moment de générer ton Wrapped ;
+   - **Scopes** : coche **`read:user`**. Coche aussi **`repo`** seulement si tu veux le détail de tes dépôts privés
+     (attention : ce droit permet aussi de modifier tes dépôts, d'où l'intérêt d'une expiration courte).
+5. Clique sur **Generate token** en bas de la page, puis copie le token qui commence par `ghp_`.
+   GitHub ne le montre **qu'une seule fois**.
+6. Dans le dossier du projet, crée un fichier `.env` (ou copie `.env.example`) et ajoute la ligne :
+
+   ```ini
+   GITHUB_TOKEN=ghp_tonTokenIci
+   ```
+
+7. Relance `npm start`. Le terminal doit afficher `signed in with your GITHUB_TOKEN`.
+
+Le fichier `.env` est ignoré par Git : ton token ne sera jamais envoyé sur GitHub avec le projet.
+Ne le partage avec personne, et supprime-le depuis la même page GitHub quand tu n'en as plus besoin.
 
 ## What's in your Wrapped
 
@@ -80,8 +135,11 @@ WRAPPED_LANG=fr                    # fr or en
 ```
 
 Your GitHub username is detected from the remotes of your local repos (`github.com/<you>/...`), so public GitHub
-stats work with no setup. If the [GitHub CLI](https://cli.github.com) is installed and logged in (`gh auth login`),
-its token is picked up automatically too, which adds private contributions, PRs and reviews.
+stats work with no setup. For private repos, PRs and reviews, a token is looked up automatically, in order:
+`GITHUB_TOKEN` from `.env`, the [GitHub CLI](https://cli.github.com) login, then the GitHub login Git saved when you
+last pushed over HTTPS (opt out with `WRAPPED_NO_GIT_CREDENTIAL=1`). It is only used for read-only queries and never
+written to the output. To create one by hand, see the French section *Le token GitHub* above
+(<https://github.com/settings/tokens/new>, scope `read:user`, plus `repo` for private repo details).
 
 Every setting also exists as a flag: `npx github:laprise221/dev-wrapped --help`.
 

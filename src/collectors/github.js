@@ -11,6 +11,28 @@ function ghCliToken() {
   }
 }
 
+/**
+ * Reuse the GitHub login Git already stored when you pushed or cloned over HTTPS
+ * (Git Credential Manager on Windows, osxkeychain on macOS, libsecret on Linux).
+ * Read-only queries only; never prompts, never prints the token. Opt out: WRAPPED_NO_GIT_CREDENTIAL=1.
+ */
+function gitCredentialToken() {
+  if (process.env.WRAPPED_NO_GIT_CREDENTIAL === '1') return '';
+  try {
+    const out = execFileSync('git', ['credential', 'fill'], {
+      input: 'protocol=https\nhost=github.com\n\n',
+      encoding: 'utf8',
+      stdio: ['pipe', 'pipe', 'ignore'],
+      timeout: 8000,
+      windowsHide: true,
+      env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never', GIT_ASKPASS: '', SSH_ASKPASS: '' },
+    });
+    return out.match(/^password=(.+)$/m)?.[1].trim() || '';
+  } catch {
+    return '';
+  }
+}
+
 async function graphql(token, query, variables) {
   const res = await fetch('https://api.github.com/graphql', {
     method: 'POST',
@@ -125,10 +147,21 @@ async function publicOnly(login, year) {
 }
 
 export async function collectGitHub(cfg, log = () => {}) {
-  const token = cfg.githubToken || ghCliToken();
-  if (token) {
-    log('using a GitHub token (private contributions included)');
-    return withToken(token, cfg.githubUser, cfg.year);
+  const sources = [
+    ['your GITHUB_TOKEN', () => cfg.githubToken],
+    ['your GitHub CLI login', ghCliToken],
+    ['the GitHub login saved by git', gitCredentialToken],
+  ];
+  for (const [label, get] of sources) {
+    const token = get();
+    if (!token) continue;
+    try {
+      const res = await withToken(token, cfg.githubUser, cfg.year);
+      log(`signed in with ${label}: private contributions included`);
+      return res;
+    } catch (e) {
+      log(`${label} did not work (${e.message}), trying the next option`);
+    }
   }
   if (cfg.githubUser) {
     log(`no token: public data for @${cfg.githubUser}`);
